@@ -56,7 +56,8 @@
     "@cloudflare/workers-oauth-provider": "^1.4.0",
     "@modelcontextprotocol/server": "^2.4.0",
     "@scalar/openapi-parser": "^0.29.35",
-    "@scalar/openapi-types": "^0.9.10"
+    "@scalar/openapi-types": "^0.9.10",
+    "vite-plugin-singlefile": "^2.3.4"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.4.0",

@@ -173,8 +173,92 @@ if you pass a custom `serialize`, also set
 
 For TypeScript, add `/// <reference types="@cloudflare/mcp/vite/client" />` to
 a `.d.ts` file (or include `"@cloudflare/mcp/vite/client"` in
-`compilerOptions.types`). That types `?source=openapi` imports without pulling Vite or
-Node types into the Worker project.
+`compilerOptions.types`). That types `?source=openapi` and `?source=app` imports
+without pulling Vite or Node types into the Worker project.
+
+## MCP Apps
+
+An MCP App pairs a tool with an HTML UI resource (`text/html;profile=mcp-app`).
+Pass any `Resource` (or `AppResource`) to `tool({ ui })` and `createServer`
+registers the resource automatically, advertises the `resources` capability,
+and sets `_meta.ui.resourceUri` on the tool while preserving any other tool
+metadata (such as `_meta.ui.visibility`).
+
+### Bundling apps with Vite (`?source=app`)
+
+With `mcp()` from `@cloudflare/mcp/vite` in `vite.config.ts`, import a project
+subdirectory containing `index.html` (or the `index.html` file itself) with
+`?source=app`:
+
+```ts
+// src/index.ts
+import calculator from './apps/calculator?source=app'
+import { createServer, tool } from '@cloudflare/mcp'
+import { z } from 'zod'
+
+const coffee = tool({
+  name: 'coffee_calculator',
+  ui: calculator,
+  inputSchema: z.object({ grams: z.number().int().min(5).max(60) }),
+  handle: ({ grams }) => ({
+    content: [{ type: 'text', text: `Use ${grams * 16} g water for ${grams} g coffee.` }],
+    structuredContent: { grams }
+  })
+})
+
+export default createServer({ name: 'coffee', version: '1.0.0', tools: [coffee] })
+```
+
+Each `?source=app` import runs an in-memory Vite single-file build
+(`vite-plugin-singlefile`) and exports an `AppResource` with `name`, a
+`ui://apps/<name>/index.html` URI, `mimeType: 'text/html;profile=mcp-app'`,
+and `handle()`. Both `./apps/calculator?source=app` and
+`./apps/calculator/index.html?source=app` resolve to the same module and object
+reference. Shared references across tools and `resources` deduplicate
+automatically; different objects claiming the same URI throw.
+
+Spread an imported `AppResource` to override `name`, `uri`, or `_meta.ui`
+(such as `prefersBorder` or `csp`):
+
+```ts
+const custom = {
+  ...calculator,
+  name: 'Custom calculator',
+  uri: 'ui://coffee/custom.html',
+  _meta: { ui: { prefersBorder: true } }
+} satisfies AppResource
+```
+
+To use framework plugins (such as React or Tailwind) inside `?source=app`
+builds, pass them under `apps.plugins` in `vite.config.ts`:
+
+```ts
+mcp({ apps: { plugins: [react(), tailwindcss()] } })
+```
+
+### Raw or dynamic HTML (`appResource`)
+
+Without the Vite app loader, define an `AppResource` with `appResource`:
+
+```ts
+import ratioHtml from './ratio.html?raw'
+import { appResource, tool } from '@cloudflare/mcp'
+
+const ratio = appResource({
+  name: 'Ratio',
+  uri: 'ui://coffee/ratio.html',
+  html: ratioHtml
+})
+
+const coffeeRatio = tool({
+  name: 'coffee_ratio',
+  ui: ratio,
+  handle: () => ({ content: [{ type: 'text', text: 'Use 1 g coffee per 16 g water.' }] })
+})
+```
+
+`html` also accepts `(context: HandleContext) => string | Promise<string>` for
+HTML loaded per request (for example from Workers Static Assets).
 
 ## Definitions
 
